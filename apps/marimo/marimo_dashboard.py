@@ -4,7 +4,6 @@ __generated_with = "0.19.0"
 app = marimo.App(
     width="columns",
     app_title="Invest calculator",
-    layout_file="layouts/marimo_dashboard.grid.json",
 )
 
 with app.setup:
@@ -100,7 +99,7 @@ def _(
     annual_inflation,
     annual_property_appreciation,
     annual_stock_return,
-    effective_rate,
+    annual_interest_rate,
     rentefradrag,
     scenario_a,
     scenario_b,
@@ -111,7 +110,7 @@ def _(
         property_price=scenario_a["property_price"].value,
         annual_property_appreciation=annual_property_appreciation.value / 100,
         loan_amount=scenario_a["loan_amount"].value,
-        annual_interest_rate=effective_rate / 100,
+        annual_interest_rate=annual_interest_rate.value / 100,
         loan_term_years=scenario_a["loan_term"].value,
         initial_stock_investment=scenario_a["initial_stock"].value,
         monthly_stock_investment=scenario_a["monthly_stock"].value,
@@ -126,7 +125,7 @@ def _(
         property_price=scenario_b["property_price"].value,
         annual_property_appreciation=annual_property_appreciation.value / 100,
         loan_amount=scenario_b["loan_amount"].value,
-        annual_interest_rate=effective_rate / 100,
+        annual_interest_rate=annual_interest_rate.value / 100,
         loan_term_years=scenario_b["loan_term"].value,
         initial_stock_investment=scenario_b["initial_stock"].value,
         monthly_stock_investment=scenario_b["monthly_stock"].value,
@@ -201,7 +200,7 @@ def _():
         # Marimo Stat objects (equivalent to st.metric)
         # Using fnd/millify logic inside the value
         m0 = mo.stat(
-            label=f"Initial equity", value=millify(initial_equity, precision=2)
+            label="Initial equity", value=millify(initial_equity, precision=2)
         )
 
         # Column 1 components
@@ -233,7 +232,7 @@ def _():
                 mo.hstack(
                     [
                         mo.vstack([mo.md("### Monthly costs"), m1, m2]).style(
-                            {"padding": "0.rem"}
+                            {"padding": "0rem"}
                         ),
                         mo.vstack(
                             [mo.md("### Costs after tax deduction"), m3, m4]
@@ -350,7 +349,11 @@ def _(create_scenario_sliders):
 @app.cell
 def _():
     mo.md("""
-    # Investment Comparison Calculator
+    # Property and investment scenario projections
+
+    Illustrations, not a pay-down-vs-invest recommendation: scenarios may start
+    with different wealth and monthly budgets. Maintenance is included in the
+    monthly-cost display, **not** the net-worth projection.
     """)
     return
 
@@ -477,7 +480,7 @@ def _(scenario1_df, scenario2_df):
         plot_df,
         x="month",
         y=["scenario_A", "scenario_B", "scenario_diff"],
-        labels={"value": "Net Worth", "month": "Years"},
+        labels={"value": "Net worth (inflation-adjusted)", "month": "Month"},
         title="Investment Scenarios Comparison",
         color_discrete_sequence=px.colors.qualitative.Plotly,
     )
@@ -489,10 +492,6 @@ def _(scenario1_df, scenario2_df):
         tickvals=year_ticks,
         ticktext=[str(y) for y in range(len(year_ticks))],
     )
-
-    for trace in fig.data:
-        if trace.name in ("scenario_A", "scenario_B"):
-            trace.visible = "legendonly"
 
     fig
     return

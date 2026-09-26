@@ -3,7 +3,6 @@ import marimo
 __generated_with = "0.19.4"
 app = marimo.App(
     width="columns",
-    layout_file="layouts/dashboard_stock_investement.grid.json",
 )
 
 with app.setup:
@@ -283,7 +282,7 @@ def _(creator_step_range, mo, set_scenarios):
                     debounce=True,
                     show_value=_show_value,
                     full_width=_full_width,
-                    label=f"Initial stock investment",
+                    label="Initial stock investment",
                 ),
                 "monthly_stock_investment": mo.ui.slider(
                     steps=creator_step_range(min_val=1e2, max_val=1e6),
@@ -291,7 +290,7 @@ def _(creator_step_range, mo, set_scenarios):
                     debounce=True,
                     show_value=_show_value,
                     full_width=_full_width,
-                    label=f"Monthly stock investment",
+                    label="Monthly stock investment",
                 ),
                 "annual_stock_return": mo.ui.slider(
                     start=0.0,
@@ -402,18 +401,6 @@ def _(COLORS, alt, pl):
     return (plot,)
 
 
-@app.cell(column=3)
-def _(mo):
-    nav_menu = mo.nav_menu(
-        {
-            "/overview": "Overview",
-            "/sales": f"{mo.icon('lucide:shopping-cart')} Sales",
-            "/products": f"{mo.icon('lucide:package')} Products",
-        }
-    )
-    return
-
-
 @app.cell(column=4)
 def _(mo):
     mo.md(r"""
@@ -461,16 +448,20 @@ def _(apply_inflation, pl):
             }
         )
 
+        if abs(monthly_return) < 1e-9:
+            balance_expr = initial_investment + monthly_contribution * pl.col("month")
+        else:
+            balance_expr = (
+                initial_investment * ((1 + monthly_return) ** pl.col("month"))
+                + monthly_contribution
+                * (((1 + monthly_return) ** pl.col("month") - 1) / monthly_return)
+            )
+
         df = (
             df.with_columns(
                 [
                     (pl.col("month") // 12).alias("year"),
-                    # Balance calculation using compound interest formula
-                    (
-                        initial_investment * ((1 + monthly_return) ** pl.col("month"))
-                        + monthly_contribution
-                        * (((1 + monthly_return) ** pl.col("month") - 1) / monthly_return)
-                    ).alias("balance"),
+                    balance_expr.alias("balance"),
                     # Contributions: simple linear growth
                     (initial_investment + monthly_contribution * pl.col("month")).alias(
                         "contributions_cum"
@@ -484,10 +475,8 @@ def _(apply_inflation, pl):
             )
             .with_columns(
                 [
-                    (pl.col("returns_cum") * (1 - tax_rate)).alias("returns_after_tax"),
-                    (
-                        pl.col("contributions_cum") + pl.col("returns_cum") * (1 - tax_rate)
-                    ).alias("stock_equity"),
+                    (pl.col("returns_cum") - pl.col("returns_cum").clip(lower_bound=0) * tax_rate).alias("returns_after_tax"),
+                    (pl.col("balance") - pl.col("returns_cum").clip(lower_bound=0) * tax_rate).alias("stock_equity"),
                 ]
             )
         )

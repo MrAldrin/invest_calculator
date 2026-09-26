@@ -5,7 +5,7 @@ import polars as pl
 import streamlit as st
 from millify import millify
 
-from utils import property_equity_over_time
+from src.utils import property_equity_over_time
 
 
 def main():
@@ -86,7 +86,7 @@ def main():
         st.metric("Effective interest rate", f"{annual_interest_rate:.2f}")
 
     with col2:
-        st.metric("Equity (end)", millify(df["equity"][-1], precision=1))
+        st.metric("Equity (end)", millify(df["property_equity"][-1], precision=1))
 
     with col3:
         st.metric(
@@ -94,14 +94,10 @@ def main():
         )
 
     with col4:
-        st.metric(
-            "Total interest (end)", millify(df["cumulative_interest"][-1], precision=1)
-        )
+        st.metric("Total interest (end)", millify(df["interest_cum"][-1], precision=1))
 
     with col5:
-        st.metric(
-            "Remaining loan (end)", millify(df["remaining_balance"][-1], precision=1)
-        )
+        st.metric("Remaining loan (end)", millify(df["loan_balance"][-1], precision=1))
 
     # --- Plot over time ---
     st.subheader("Property & Mortgage Projection")
@@ -109,16 +105,16 @@ def main():
     fig = px.line(
         df.to_pandas(),
         x="month",
-        y=["property_value", "remaining_balance", "equity"],
+        y=["property_value", "loan_balance", "property_equity"],
         labels={"value": "Amount", "month": "Month"},
         title="Property & Mortgage Projection",
     )
-    st.plotly_chart(fig)
+    st.plotly_chart(fig, width="stretch")
 
     # --- Show table ---
     st.subheader("Yearly Projection")
     df_yearly = df.filter(pl.col("month") % 12 == 0)
-    st.dataframe(df_yearly, width=1800)
+    st.dataframe(df_yearly, width="stretch")
 
 
 if __name__ == "__main__":

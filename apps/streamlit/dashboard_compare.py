@@ -19,7 +19,12 @@ def main():
         initial_sidebar_state="expanded",
     )
 
-    st.title("Investment Comparison calculator:")
+    st.title("Property and investment scenario projections")
+    st.caption(
+        "Illustrations, not a pay-down-vs-invest recommendation. "
+        "A and B may have different starting wealth and monthly budgets; "
+        "other property costs are shown in monthly expenses only, not net worth."
+    )
 
     # Common Parameters - sidebar
     st.sidebar.header("Shared Parameters")
@@ -60,9 +65,10 @@ def main():
         help="The mortgage interest rate is adjusted to account for the tax deduction",
     )
 
-    if rentefradrag:
-        annual_interest_rate = annual_interest_rate * (1 - 0.22)
-    st.sidebar.metric("Effective interest rate", f"{annual_interest_rate:.2f}%")
+    effective_interest_rate = (
+        annual_interest_rate * (1 - 0.22) if rentefradrag else annual_interest_rate
+    )
+    st.sidebar.metric("Effective interest rate", f"{effective_interest_rate:.2f}%")
 
     # --- Scenario Inputs ---
     col1, col2 = st.columns(2, border=True)
@@ -156,7 +162,7 @@ def main():
         plot_df,
         x="month",
         y=["scenario_A", "scenario_B", "scenario_diff"],
-        labels={"value": "Net Worth", "month": "Years"},
+        labels={"value": "Net worth (inflation-adjusted)", "month": "Month"},
         title="Investment Scenarios Comparison",
     )
     max_month = plot_df["month"].max()
@@ -167,10 +173,7 @@ def main():
         ticktext=[str(y) for y in range(len(year_ticks))],
     )
 
-    for trace in fig.data:
-        if trace.name in ("scenario_A", "scenario_B"):
-            trace.visible = "legendonly"
-    st.plotly_chart(fig)
+    st.plotly_chart(fig, width="stretch")
 
     # --- Show comparison stats ---
     st.subheader("Final Values Compared")

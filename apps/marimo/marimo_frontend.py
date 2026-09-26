@@ -8,24 +8,14 @@ app = marimo.App(width="medium")
 def _():
     import marimo as mo
 
-    return
+    return (mo,)
 
 
 @app.cell
-def _():
-    import polars as pl
-    import polars.selectors as cs
-    from millify import millify
-
-    from src.utils import (
-        combined_property_and_stocks,
-    )
-
-    return
-
-
-@app.cell
-def _():
+def _(mo):
+    mo.md("""
+    This dashboard is a placeholder. Use the comparison dashboard instead.
+    """)
     return
 
 

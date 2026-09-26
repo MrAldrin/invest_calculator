@@ -1,11 +1,18 @@
-import polars as pl
-import time
 import functools
+import math
+import os
+import time
+
+import polars as pl
+
+ENABLE_PROFILING = os.environ.get("ENABLE_TIMER", "").lower() in ("1", "true", "yes")
 
 
 def timer(func):
     @functools.wraps(func)
     def wrapper(*args, **kwargs):
+        if not ENABLE_PROFILING:
+            return func(*args, **kwargs)
         start = time.perf_counter()
         try:
             return func(*args, **kwargs)
@@ -41,6 +48,18 @@ def stock_investment_monthly(
     annual_inflation: float = 0.0,
     tax_rate: float = 0.3784,  # 37.84% tax on returns
 ) -> pl.DataFrame:
+    if years < 0 or annual_return <= -1 or annual_inflation <= -1:
+        raise ValueError("Years must be nonnegative and annual rates must exceed -100%")
+    if any(
+        not math.isfinite(v)
+        for v in (
+            initial_investment,
+            monthly_contribution,
+            annual_return,
+            annual_inflation,
+        )
+    ):
+        raise ValueError("Amounts and rates must be finite")
     n_months = years * 12
     monthly_return = (1 + annual_return) ** (1 / 12) - 1
 
@@ -51,17 +70,20 @@ def stock_investment_monthly(
         }
     )
 
+    if abs(monthly_return) < 1e-9:
+        balance_expr = initial_investment + monthly_contribution * pl.col("month")
+    else:
+        balance_expr = initial_investment * (
+            (1 + monthly_return) ** pl.col("month")
+        ) + monthly_contribution * (
+            ((1 + monthly_return) ** pl.col("month") - 1) / monthly_return
+        )
+
     df = (
         df.with_columns(
             [
                 (pl.col("month") // 12).alias("year"),
-                # Balance calculation using compound interest formula
-                (
-                    initial_investment * ((1 + monthly_return) ** pl.col("month"))
-                    + monthly_contribution
-                    * (((1 + monthly_return) ** pl.col("month") - 1) / monthly_return)
-                ).alias("balance"),
-                # Contributions: simple linear growth
+                balance_expr.alias("balance"),
                 (initial_investment + monthly_contribution * pl.col("month")).alias(
                     "contributions_cum"
                 ),
@@ -74,9 +96,13 @@ def stock_investment_monthly(
         )
         .with_columns(
             [
-                (pl.col("returns_cum") * (1 - tax_rate)).alias("returns_after_tax"),
                 (
-                    pl.col("contributions_cum") + pl.col("returns_cum") * (1 - tax_rate)
+                    pl.col("returns_cum")
+                    - pl.col("returns_cum").clip(lower_bound=0) * tax_rate
+                ).alias("returns_after_tax"),
+                (
+                    pl.col("balance")
+                    - pl.col("returns_cum").clip(lower_bound=0) * tax_rate
                 ).alias("stock_equity"),
             ]
         )
@@ -102,29 +128,25 @@ def property_value_monthly(
     time_horizon_years: int,
     annual_inflation: float = 0.0,
 ) -> pl.DataFrame:
+    if time_horizon_years < 0 or annual_value_change <= -1 or annual_inflation <= -1:
+        raise ValueError("Years must be nonnegative and annual rates must exceed -100%")
     n_months = time_horizon_years * 12
     monthly_growth = (1 + annual_value_change) ** (1 / 12) - 1
 
-    values = [initial_price]
-    for m in range(1, n_months + 1):
-        new_value = values[-1] * (1 + monthly_growth)
-        values.append(new_value)
-
     df = pl.DataFrame(
         {
-            "month": list(range(n_months + 1)),
-            "year": [m // 12 for m in range(n_months + 1)],
-            "property_value": values,
-        },
-        schema={
-            "month": pl.Int64,
-            "year": pl.Int64,
-            "property_value": pl.Float64,
-        },
+            "month": pl.arange(0, n_months + 1, eager=True),
+        }
+    ).with_columns(
+        [
+            (pl.col("month") // 12).alias("year"),
+            (initial_price * ((1 + monthly_growth) ** pl.col("month"))).alias(
+                "property_value"
+            ),
+        ]
     )
 
     df = apply_inflation(df, annual_inflation, ["property_value"])
-
     return df
 
 
@@ -135,18 +157,47 @@ def mortgage_monthly(
     loan_term_years: int,
     annual_inflation: float = 0.0,
     rentefradrag: bool = True,
+    tax_deduction_rate: float = 0.22,
 ) -> pl.DataFrame:
+    if loan_term_years < 1 or loan_amount < 0 or annual_interest_rate < 0:
+        raise ValueError(
+            "Loan term must be positive; loan amount and rate must be nonnegative"
+        )
+    if annual_inflation <= -1 or not 0 <= tax_deduction_rate <= 1:
+        raise ValueError(
+            "Inflation must exceed -100% and deduction rate must be in [0, 1]"
+        )
     n_months = loan_term_years * 12
     r_monthly = annual_interest_rate / 12.0
 
-    loan_payment = (
-        loan_amount
-        * r_monthly
-        * (1 + r_monthly) ** n_months
-        / ((1 + r_monthly) ** n_months - 1)
-    )
+    if loan_amount == 0.0:
+        df = pl.DataFrame(
+            {
+                "month": pl.arange(0, n_months + 1, eager=True),
+                "year": pl.arange(0, n_months + 1, eager=True) // 12,
+                "loan_payment": 0.0,
+                "interest": 0.0,
+                "tax_deduction": 0.0,
+                "net_cost": 0.0,
+                "loan_balance": 0.0,
+                "principal_cum": 0.0,
+                "interest_cum": 0.0,
+            }
+        )
+        return df
 
-    balance = [loan_amount]
+    if abs(r_monthly) < 1e-9:
+        loan_payment = loan_amount / n_months
+    else:
+        loan_payment = (
+            loan_amount
+            * r_monthly
+            * (1 + r_monthly) ** n_months
+            / ((1 + r_monthly) ** n_months - 1)
+        )
+
+    balance = [float(loan_amount)]
+    payments = [0.0]
     interest = [0.0]  # Interest paid each month
     tax_deductions = [0.0]  # Tax savings each month
     net_costs = [0.0]  # Net cost after tax savings
@@ -154,14 +205,15 @@ def mortgage_monthly(
     interest_cum = [0.0]
 
     for m in range(1, n_months + 1):
-        interest_payment = balance[-1] * r_monthly
-        principal_payment = loan_payment - interest_payment
-        new_balance = max(0, balance[-1] - principal_payment)
+        interest_payment = balance[-1] * r_monthly if r_monthly > 0 else 0.0
+        principal_payment = min(balance[-1], max(0.0, loan_payment - interest_payment))
+        new_balance = max(0.0, balance[-1] - principal_payment)
 
-        tax_deduction = interest_payment * 0.22 if rentefradrag else 0.0
-        net_cost = loan_payment - tax_deduction
+        tax_deduction = interest_payment * tax_deduction_rate if rentefradrag else 0.0
+        net_cost = (principal_payment + interest_payment) - tax_deduction
 
         balance.append(new_balance)
+        payments.append(principal_payment + interest_payment)
         interest.append(interest_payment)
         tax_deductions.append(tax_deduction)
         net_costs.append(net_cost)
@@ -172,7 +224,7 @@ def mortgage_monthly(
         {
             "month": list(range(n_months + 1)),
             "year": [m // 12 for m in range(n_months + 1)],
-            "loan_payment": [0.0] + [loan_payment] * n_months,
+            "loan_payment": payments,
             "interest": interest,
             "tax_deduction": tax_deductions,
             "net_cost": net_costs,  # What it actually costs you
@@ -239,6 +291,9 @@ def property_equity_over_time(
     df = df.with_columns(
         [
             pl.col("loan_payment").fill_null(0.0),
+            pl.col("interest").fill_null(0.0),
+            pl.col("tax_deduction").fill_null(0.0),
+            pl.col("net_cost").fill_null(0.0),
             pl.col("loan_balance").fill_null(0.0),
             pl.col("principal_cum").fill_null(strategy="forward"),
             pl.col("interest_cum").fill_null(strategy="forward"),

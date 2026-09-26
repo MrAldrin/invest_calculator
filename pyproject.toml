@@ -1,7 +1,7 @@
 [project]
 name = "invest-calculator"
 version = "0.1.0"
-description = "Add your description here"
+description = "Exploratory property, mortgage and stock projection dashboards"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [

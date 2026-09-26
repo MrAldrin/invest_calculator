@@ -79,12 +79,12 @@ def main():
         labels={"value": "Amount", "month": "Month"},
         title="Portfolio Projection",
     )
-    st.\
+    st.plotly_chart(fig, width="stretch")
 
     # --- Show table ---
     st.subheader("Yearly Projection")
     df_yearly = df.filter(pl.col("month") % 12 == 0)
-    st.dataframe(df_yearly, width=1800)
+    st.dataframe(df_yearly, width="stretch")
 
 
 if __name__ == "__main__":
