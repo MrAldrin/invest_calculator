@@ -25,3 +25,7 @@ The shared-budget model and Streamlit UI are implemented in source; README quick
 2. The owner must review the employer-loan question: current UI has no employer-loan option, benefit calculation, eligibility determination or benefit-tax calculation. Verify any applicable terms and tax treatment with qualified people; decide separately whether the existing exclusion is acceptable or a future scope change is authorized. Do not make an employer-loan recommendation from this dashboard.
 3. Users/owners must review household fit, liquidity and risk wording and check desktop/mobile usability before release. No browser verification is claimed here.
 4. Only after those human reviews may the owner approve a release. Publishing/deployment requires separate explicit authorization and a suitable build/provenance plan; do not publish, push or merge as part of this documentation update.
+
+## Task tracking
+
+See [TASK_TRACKING.md](TASK_TRACKING.md) for the four migrated human-review responsibilities and explicit primary-store routing after Lead activation. The protected source snapshot preserves their wording and order; `BACKLOG.md` is then a routing pointer. The tracking guide is not evidence that reviews, tests, approval, or release have occurred.

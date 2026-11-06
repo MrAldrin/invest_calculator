@@ -1,3 +1,9 @@
 **/__pycache__/
 *__marimo__*
 layouts
+
+# Track setup only; native Beads data and the physical-root gate stay local.
+.beads/*
+!.beads/.gitignore
+!.beads/config.yaml
+.beads.gate.lock

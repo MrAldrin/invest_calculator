@@ -43,3 +43,7 @@ uv run marimo check apps/marimo/marimo_dashboard.py apps/marimo/dashboard_stock_
 ```
 
 The dashboard smoke tests use Streamlit AppTest; they are not a live-browser, mobile or desktop usability verification. No browser verification is claimed.
+
+## Task tracking
+
+See [TASK_TRACKING.md](TASK_TRACKING.md) for the migrated human-review agenda and explicit primary-store routing after Lead activation. `BACKLOG.md` is then a routing pointer, not a second queue. Tracking status does not imply review completion, approval, or release permission.
