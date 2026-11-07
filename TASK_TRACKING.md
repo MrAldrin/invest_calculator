@@ -17,13 +17,13 @@ Native `open` means that a human-review responsibility is available. It does not
 
 ## Canonical store and workspace routing
 
-The canonical location is `/home/hsa/projects/invest_calculator/.beads`. Use it only after Lead activation. Within this checkout and its `jj` workspaces, always set `BEADS_DIR` explicitly, use `-C` for the primary checkout and use `--sandbox`. First run `where` and manually verify the intended path. `manualwhere` is a check, not a CLI flag.
+The canonical location is `/home/hsa/projects/invest_calculator/.beads`. Use it only after Lead activation. Within this checkout and its `jj` workspaces, always set `BEADS_DIR` explicitly, use `-C` for the primary checkout and follow the shared PRIME.md for sync. First run `where` and manually verify the intended path. `manualwhere` is a check, not a CLI flag.
 
 The following are shell-independent invocation specifications, not commands to run before activation:
 
 - Process environment: `BEADS_DIR=/home/hsa/projects/invest_calculator/.beads`, `NO_COLOR=1`.
-- Route check: `bd --sandbox -C /home/hsa/projects/invest_calculator --readonly where --json`.
-- Current records: `bd --sandbox -C /home/hsa/projects/invest_calculator --readonly list --all --limit 0 --json`.
+- Route check: `bd -C /home/hsa/projects/invest_calculator --readonly where --json`.
+- Current records: `bd -C /home/hsa/projects/invest_calculator --readonly list --all --limit 0 --json`.
 
 Do not create competing stores in these workspaces. Native data and the root gate are ignored. A clone or code push does **not** contain or restore the database. An independent clone needs its own authorized local restored store and explicit routing to that clone's primary path. It must not retain an override to this machine's old primary path.
 
@@ -38,7 +38,7 @@ Before private child source reads, run the loaded subagent doctor and a fresh sy
 
 ## Local settings and setup limits
 
-Preseed owned local YAML before first initialization. Verify effective settings read-only: `dolt.local-only: true`, `dolt.auto-push: false`, `backup.enabled: false`, `backup.git-push: false`, `export.auto: false`, and `export.git-add: false`. Do not configure task remotes. Use process-only `NO_COLOR=1` for complete stable Dolt logs.
+Preseed owned local YAML before first initialization. Sync settings follow "Sync with GitHub" in the shared PRIME.md. Keep `backup.enabled: false`, `backup.git-push: false`, `export.auto: false`, and `export.git-add: false`. Use process-only `NO_COLOR=1` for complete stable Dolt logs.
 
 Effective metrics are OFF on this machine, with global configuration provenance. The owned local YAML contains `metrics.disabled: true`, but this alone is not portable privacy assurance. Never use a config setter for `metrics.disabled`: it writes global configuration. No global configuration change is authorized.
 

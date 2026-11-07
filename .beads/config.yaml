@@ -1,7 +1,8 @@
-dolt.local-only: true
-dolt.auto-push: false
+dolt.auto-push: true
 backup.enabled: false
 backup.git-push: false
 export.auto: false
 export.git-add: false
 metrics.disabled: true
+sync:
+    remote: "git+https://github.com/MrAldrin/invest_calculator-beads.git"
